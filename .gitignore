@@ -1,0 +1,23 @@
+# data and results stay out of the repository
+data/
+results/
+*_out/
+tme3d_demo/
+*.tif
+*.tiff
+*.h5
+*.bam
+*.rds
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+# R
+.Rhistory
+.RData
+.Rproj.user/
+# OS
+.DS_Store

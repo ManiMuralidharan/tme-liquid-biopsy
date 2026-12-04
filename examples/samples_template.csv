@@ -1,0 +1,4 @@
+sample_id,patient_id,timepoint,fragments,bins,vaf,methylation
+P01_C1,P01,0,data/P01_C1.bed.gz,data/P01_C1_bins.csv,data/P01_C1_vaf.csv,data/P01_C1_meth.csv
+P01_C3,P01,2,data/P01_C3.bed.gz,data/P01_C3_bins.csv,data/P01_C3_vaf.csv,
+P02_C1,P02,0,,data/P02_C1_bins.csv,,data/P02_C1_meth.csv

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tmelb"
+version = "0.1.0"
+description = "Liquid biopsy features for tumour-microenvironment studies: fragmentomics, CNV tumour fraction, tumour-informed ctDNA and methylation cell-of-origin"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Muralidharan Mani"}]
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.23", "scipy>=1.9", "pandas>=1.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+tmelb = "tmelb.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

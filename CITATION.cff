@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use tme-liquid-biopsy in your research, please cite it as below."
+type: software
+title: "tme-liquid-biopsy: ctDNA tumour fraction, fragmentomics and methylation cell-of-origin from cell-free DNA"
+abstract: >-
+  Extracts tumour and microenvironment signals from cell-free DNA: fragment-length profiles and short/long fragment ratios, binned copy-number log ratios with segmentation and tumour-fraction estimation, tumour-informed ctDNA detection from variant allele frequencies with a background-error test, and cell-of-origin deconvolution of cfDNA methylation against a reference atlas, giving immune, stromal and tumour contributions.
+authors:
+  - family-names: Mani
+    given-names: Muralidharan
+    affiliation: "University of Wisconsin-Madison"
+    orcid: "https://orcid.org/0000-0002-1194-3616"
+version: 0.1.0
+date-released: 2026-12-04
+license: MIT
+repository-code: "https://github.com/ManiMuralidharan/tme-liquid-biopsy"
+keywords:
+  - liquid biopsy
+  - ctDNA
+  - fragmentomics
+  - copy number
+  - methylation deconvolution
