@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tmelb"
-version = "0.1.0"
+version = "0.2.0"
 description = "Liquid biopsy features for tumour-microenvironment studies: fragmentomics, CNV tumour fraction, tumour-informed ctDNA and methylation cell-of-origin"
 readme = "README.md"
 license = {text = "MIT"}

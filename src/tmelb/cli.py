@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from .pipeline import run_sheet
-from .synthetic import simulate_bins, simulate_fragments, simulate_methylation, simulate_vaf
+from .synthetic import simulate_bins, simulate_fragments, simulate_methylation, simulate_proteomics, simulate_vaf
 
 
 def _demo(out: Path) -> pd.DataFrame:
@@ -34,7 +34,13 @@ def _demo(out: Path) -> pd.DataFrame:
                      "vaf": str(data / f"{sid}_vaf.csv"), "methylation": str(data / f"{sid}_methylation.csv")})
     sheet = pd.DataFrame(rows)
     sheet.to_csv(out / "demo_sheet.csv", index=False)
-    res = run_sheet(sheet, sorted(glob.glob(str(data / "normal_*_bins.csv"))), str(data / "atlas.csv"), out)
+    npq, lod, sids = simulate_proteomics(n_samples=4, n_plates=2, seed=3,
+                                         latent={"ifng": [-1.0, -0.3, 0.6, 1.5]})
+    npq["sample_id"] = npq["sample_id"].replace(dict(zip(sids, sheet["sample_id"])))
+    npq.to_csv(data / "proteins_npq.csv", index=False)
+    lod.rename_axis("target").rename("lod").reset_index().to_csv(data / "protein_lod.csv", index=False)
+    res = run_sheet(sheet, sorted(glob.glob(str(data / "normal_*_bins.csv"))), str(data / "atlas.csv"), out,
+                    proteomics=str(data / "proteins_npq.csv"), protein_lod=str(data / "protein_lod.csv"))
     return res.merge(sheet[["sample_id", "true_tumor_fraction"]], on="sample_id")
 
 
@@ -47,18 +53,23 @@ def main(argv=None):
     r.add_argument("--normals", nargs="*", default=[], help="healthy-donor bin tables (globs allowed)")
     r.add_argument("--atlas", help="methylation reference atlas (regions x cell types)")
     r.add_argument("--background-error", type=float, default=1e-4)
+    r.add_argument("--proteomics", help="cohort protein table (NULISA/PEA NPQ; wide or long, with plate and control rows)")
+    r.add_argument("--protein-lod", help="LOD table: target,lod (same scale as the protein data)")
+    r.add_argument("--plate-method", default="auto", choices=["auto", "ipc", "median", "none"])
+    r.add_argument("--min-detect", type=float, default=0.5, help="keep proteins above LOD in at least this fraction of samples")
     r.add_argument("--out", required=True)
     d = sub.add_parser("demo", help="simulate and analyse a small cohort")
     d.add_argument("--out", default="tmelb_demo")
     a = p.parse_args(argv)
     if a.cmd == "run":
         normals = sorted({f for g in a.normals for f in glob.glob(g)})
-        res = run_sheet(pd.read_csv(a.sheet), normals, a.atlas, a.out, a.background_error)
+        res = run_sheet(pd.read_csv(a.sheet), normals, a.atlas, a.out, a.background_error,
+                        a.proteomics, a.protein_lod, a.plate_method, a.min_detect)
         print(f"{len(res)} samples -> {Path(a.out) / 'blood_features.csv'}")
     else:
         res = _demo(Path(a.out))
         cols = ["sample_id", "true_tumor_fraction", "mut_ctdna_fraction", "mut_ctdna_detected",
-                "cnv_tumor_fraction", "frag_frac_short_100_150", "meth_tumor_fraction", "meth_immune_fraction"]
+                "cnv_tumor_fraction", "frag_frac_short_100_150", "meth_tumor_fraction", "prot_score_ifng_axis"]
         print(res[cols].round(3).to_string(index=False))
 
 

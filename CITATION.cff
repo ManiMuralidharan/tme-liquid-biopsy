@@ -9,8 +9,8 @@ authors:
     given-names: Muralidharan
     affiliation: "University of Wisconsin-Madison"
     orcid: "https://orcid.org/0000-0002-1194-3616"
-version: 0.1.0
-date-released: 2026-12-04
+version: 0.2.0
+date-released: 2026-12-06
 license: MIT
 repository-code: "https://github.com/ManiMuralidharan/tme-liquid-biopsy"
 keywords:

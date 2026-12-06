@@ -67,3 +67,52 @@ def simulate_methylation(fractions: dict[str, float], n_regions: int = 400, nois
     w = np.array([fractions[c] for c in cts]); w = w / w.sum()
     beta = pd.Series(np.clip(atlas.to_numpy() @ w + rng.normal(0, noise, n_regions), 0, 1), index=atlas.index)
     return atlas, beta
+
+
+PANEL = ["IFNG", "CXCL9", "CXCL10", "CXCL11", "GZMA", "GZMB", "PRF1", "CXCL13", "CCL19", "CCL21",
+         "IL6", "IL1B", "TNF", "CXCL8", "CCL2", "IL10", "TGFB1", "CD274", "VEGFA", "IL2", "IL4", "IL17A"]
+
+
+def simulate_proteomics(n_samples: int = 60, n_plates: int = 3, plate_shift: float = 1.5, ipc_per_plate: int = 3,
+                        latent: dict[str, np.ndarray] | None = None, undetectable=("IL2", "IL4", "IL17A"),
+                        seed: int = 0, long_format: bool = False):
+    """NULISA-like log2 NPQ data with plate shifts, inter-plate controls and an LOD table.
+
+    latent: optional per-sample drivers, e.g. {"ifng": array, "tls": array, "inflammation": array},
+    which raise the matching proteins. Proteins in `undetectable` sit below the LOD.
+    Returns (npq_table, lod_series, sample_ids).
+    """
+    rng = np.random.default_rng(seed)
+    latent = latent or {}
+    def drv(k):
+        return np.asarray(latent.get(k, np.zeros(n_samples)), float)
+    base = {p: rng.uniform(8, 14) for p in PANEL}
+    effects = {"ifng": ["IFNG", "CXCL9", "CXCL10", "CXCL11", "GZMA", "GZMB", "PRF1"],
+               "tls": ["CXCL13", "CCL19", "CCL21"], "inflammation": ["IL6", "IL1B", "TNF", "CXCL8", "CCL2"]}
+    sids = [f"S{i:03d}" for i in range(n_samples)]
+    plates = np.array([f"plate{1 + i % n_plates}" for i in range(n_samples)])
+    shifts = {f"plate{k + 1}": rng.normal(0, plate_shift) for k in range(n_plates)}
+    rows = []
+    for i, sid in enumerate(sids):
+        r = {"sample_id": sid, "plate": plates[i], "sample_type": "Sample"}
+        for p in PANEL:
+            v = base[p] + rng.normal(0, 0.6)
+            for k, members in effects.items():
+                if p in members:
+                    v += 1.2 * drv(k)[i]
+            if p in undetectable:
+                v = rng.normal(4, 0.5)
+            r[p] = v + shifts[plates[i]]
+        rows.append(r)
+    for k in range(n_plates):
+        for j in range(ipc_per_plate):
+            r = {"sample_id": f"IPC_p{k + 1}_{j}", "plate": f"plate{k + 1}", "sample_type": "IPC"}
+            for p in PANEL:
+                r[p] = base[p] + 1.0 + rng.normal(0, 0.1) + shifts[f"plate{k + 1}"]
+            rows.append(r)
+    wide = pd.DataFrame(rows)
+    lod = pd.Series({p: 6.0 for p in PANEL})
+    if long_format:
+        long = wide.melt(id_vars=["sample_id", "plate", "sample_type"], var_name="Target", value_name="NPQ")
+        return long.rename(columns={"sample_id": "SampleName", "plate": "Plate", "sample_type": "SampleType"}), lod, sids
+    return wide, lod, sids

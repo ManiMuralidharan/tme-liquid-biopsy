@@ -21,6 +21,7 @@ Part of a four-repository framework for multimodal tumour-microenvironment (TME)
 | **Copy number** | Read counts in fixed genomic bins with GC content, plus a panel of healthy-donor normals from the same assay | GC-corrected log2 ratios, segments, tumour fraction, fraction of genome altered |
 | **Tumour-informed ctDNA** | Alt reads and depth at the patient's known tumour variants | Pooled VAF, ctDNA fraction with exact 95% CI, detection p-value against background error |
 | **Methylation cell-of-origin** | cfDNA methylation (beta values per region) and a reference atlas (regions x cell types) | Cell-type fractions with bootstrap CIs, summed into immune / stromal / tumour groups |
+| **Plasma proteins** (new in 0.2.0) | One cohort table of log2 NPQ values from NULISA, Olink or similar (wide or long; plate and control rows included) plus an optional LOD table | Plate-corrected protein levels for detectable proteins, and immune pathway scores: IFN-gamma axis (CXCL9/10/11), cytotoxic, TLS/B-cell (CXCL13, CCL19, CCL21), myeloid inflammation, immunosuppressive |
 
 Samples with only some assays are fine: missing modalities leave their columns empty, so mixed-assay cohorts share one table. `tumor_burden_estimate` takes the largest tumour fraction from the assays that detected tumour DNA.
 
@@ -55,6 +56,19 @@ Input formats:
 - **bins:** CSV/TSV with `chrom,start,end,count,gc` (e.g. 1 Mb bins from `samtools bedcov` plus GC from the reference genome).
 - **vaf:** `variant_id,alt_reads,depth` for variants found in the patient's tumour.
 - **methylation / atlas:** first column region id; methylation has one column per sample (or a single column), the atlas one column per cell type. Atlas cell-type names are mapped to immune / stromal / tumour groups (see `DEFAULT_GROUPS` in `methylation.py`).
+
+### Plasma proteins
+
+Protein panels run whole plates, so give one cohort-wide table, matched to the sheet by `sample_id`:
+
+```bash
+tmelb run --sheet samples.csv --proteomics npq.csv --protein-lod lod.csv --out results/
+```
+
+- Wide (`sample_id,plate,sample_type,CXCL9,CXCL10,...`) or long (`SampleName,Plate,SampleType,Target,NPQ`, as in a NULISA export). Names are case-insensitive and common aliases are unified (IL8 to CXCL8, IP-10 to CXCL10).
+- **Plate correction:** with inter-plate controls (`sample_type` = IPC) on every plate, each plate is shifted so its controls match the cross-plate control median (`--plate-method ipc`, the default when controls exist). Without controls the fallback centres each plate on the sample median, which is valid only if samples were randomised across plates (a warning is printed). Control rows are removed afterwards.
+- **Detectability:** proteins above the LOD in fewer than 50% of samples are dropped (`--min-detect`); the list goes to `protein_qc.json`.
+- **Pathway scores:** mean z-score of the set's detected proteins (at least two). The sets are chosen to mirror spatial tissue features from tme-3d-histology, so they can be tested against them in tme-tissue-blood-bridge. Edit `PATHWAY_SETS` in `proteomics.py` for your panel.
 
 Output: `blood_features.csv`, one row per sample with `sample_id`, `patient_id`, `timepoint` and all features, ready for the fusion and tissue-to-blood repositories.
 

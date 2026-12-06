@@ -1,6 +1,8 @@
 """Combine all liquid-biopsy modalities into one feature row per blood sample."""
 from __future__ import annotations
 
+import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +12,7 @@ from .cnv import estimate_tumor_fraction, log2_ratio, read_bins, segment
 from .fragmentomics import length_summary, read_fragments
 from .methylation import deconvolve, group_fractions, read_matrix
 from .mutations import detect_ctdna, read_vaf
+from .proteomics import protein_features, read_lod
 
 
 def _present(x) -> bool:
@@ -55,9 +58,15 @@ def sample_features(sample_id: str, patient_id: str, timepoint=None, fragments: 
 
 
 def run_sheet(sheet: pd.DataFrame, normals: list[str] | None = None, atlas: str | None = None,
-              out_dir: str | Path | None = None, background_error: float = 1e-4) -> pd.DataFrame:
+              out_dir: str | Path | None = None, background_error: float = 1e-4,
+              proteomics: str | pd.DataFrame | None = None, protein_lod: str | pd.Series | None = None,
+              plate_method: str = "auto", min_detect: float = 0.5) -> pd.DataFrame:
     """Process a sample sheet with columns sample_id, patient_id and any of
-    timepoint, fragments, bins, vaf, methylation (paths; leave blank when not measured)."""
+    timepoint, fragments, bins, vaf, methylation (paths; leave blank when not measured).
+
+    proteomics: one cohort-wide protein table (NULISA/PEA NPQ, wide or long; plates and
+    inter-plate controls included), matched to the sheet by sample_id. Protein platforms run
+    whole plates, so this is one file for the cohort rather than one per sample."""
     need = {"sample_id", "patient_id"}
     if not need <= set(sheet.columns):
         raise ValueError(f"Sample sheet needs columns {sorted(need)}")
@@ -85,6 +94,16 @@ def run_sheet(sheet: pd.DataFrame, normals: list[str] | None = None, atlas: str 
             if "cell_types" in det:
                 det["cell_types"].to_csv(d / "methylation_cell_types.csv", index=False)
     out = pd.DataFrame(rows)
+    if proteomics is not None:
+        lod = read_lod(protein_lod) if isinstance(protein_lod, str) else protein_lod
+        pf, qc = protein_features(proteomics, lod, min_detect, plate_method)
+        missing = set(out["sample_id"]) - set(pf["sample_id"])
+        if missing:
+            warnings.warn(f"{len(missing)} samples have no protein data (e.g. {sorted(missing)[:3]})")
+        out = out.merge(pf, on="sample_id", how="left")
+        if out_dir is not None:
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+            (Path(out_dir) / "protein_qc.json").write_text(json.dumps(qc, indent=2))
     if out_dir is not None:
         Path(out_dir).mkdir(parents=True, exist_ok=True)
         out.to_csv(Path(out_dir) / "blood_features.csv", index=False)
